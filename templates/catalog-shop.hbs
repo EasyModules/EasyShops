@@ -1,0 +1,46 @@
+<form class="es-builder es-catalog-builder" autocomplete="off">
+  <header class="es-hero es-catalog-hero">
+    <div class="es-vendor-portrait-wrap"><img class="es-vendor-portrait" src="{{tokenImg}}" alt="{{tokenName}}"><span class="es-vendor-status {{#if isExistingMerchant}}is-merchant{{/if}}"><i class="fa-solid {{#if isExistingMerchant}}fa-store{{else}}fa-list{{/if}}"></i></span></div>
+    <div class="es-hero-copy"><div class="es-kicker">EASYSHOPS · CATALOG SHOP</div><h1>{{state.shopName}}</h1><p>Build a compact full-catalog merchant. Generic magic gear and spell scrolls become player choices instead of hundreds of separate rows.</p></div>
+    <div class="es-hero-metrics"><div><span>{{stockCount}}</span><small>shop entries</small></div><div><span>{{choiceCount}}</span><small>choice entries</small></div><div><span>{{optionCount}}</span><small>buy options</small></div></div>
+  </header>
+
+  <div class="es-layout es-catalog-layout">
+    <aside class="es-sidebar">
+      <section class="es-panel"><div class="es-section-heading"><span class="es-section-number">01</span><div><h2>Merchant identity</h2><p>Name and presentation.</p></div></div><label class="es-field"><span>Shop name</span><input type="text" name="shopName" value="{{state.shopName}}" maxlength="80"></label><label class="es-toggle-row"><span><strong>Use shop name on token</strong><small>The Actor name is preserved.</small></span><input type="checkbox" name="tokenShopName" {{#if state.tokenShopName}}checked{{/if}}><i></i></label></section>
+
+      <section class="es-panel"><div class="es-section-heading"><span class="es-section-number">02</span><div><h2>Catalog contents</h2><p>Select one or combine several complete catalogs.</p></div></div><div class="es-catalog-group-grid">{{#each groups}}<button type="button" class="es-catalog-group {{#if selected}}is-selected{{/if}}" data-catalog-group="{{id}}" title="{{description}}"><i class="fa-solid {{icon}}"></i><span><strong>{{label}}</strong><small>{{description}}</small></span><b><i class="fa-solid fa-check"></i></b></button>{{/each}}</div><div class="es-category-count"><i class="fa-solid fa-layer-group"></i> {{selectedGroupCount}} catalog groups enabled</div></section>
+
+      <section class="es-panel"><div class="es-section-heading"><span class="es-section-number">03</span><div><h2>Commerce</h2><p>Item Piles merchant price modifiers.</p></div></div><div class="es-price-grid"><label class="es-field"><span>Customer price</span><div class="es-percent-input"><input type="number" name="customerPrice" min="0" max="500" step="5" value="{{customerPricePercent}}"><b>%</b></div></label><label class="es-field"><span>Merchant buyback</span><div class="es-percent-input"><input type="number" name="buybackPrice" min="0" max="500" step="5" value="{{buybackPricePercent}}"><b>%</b></div></label></div></section>
+
+      <section class="es-panel es-sources-panel"><details><summary><span><i class="fa-solid fa-box-archive"></i><strong>Item & spell sources</strong></span><small>{{selectedPackCount}} selected</small></summary><div class="es-source-actions"><button type="button" data-action="select-all-packs">Select all</button><button type="button" data-action="clear-packs">Clear</button></div><p class="es-source-note"><i class="fa-solid fa-circle-info"></i> The catalog contains matching items from the sources selected here. Duplicate names prefer the higher-priority source.</p><div class="es-source-list">{{#each packs}}<label class="es-source-row"><input type="checkbox" name="sourcePacks" value="{{id}}" {{#if selected}}checked{{/if}}><span><strong>{{label}} {{#if officialDefault}}<b class="es-srd-badge">SRD default</b>{{/if}}</strong><small>{{id}} · {{compatibleCount}} items · {{spellCount}} spells</small></span></label>{{/each}}</div></details></section>
+    </aside>
+
+    <main class="es-preview">
+      <section class="es-preview-header es-catalog-preview-header"><div><div class="es-kicker">CATALOG PREVIEW</div><h2>Compact inventory</h2><p>Edit prices and quantities, remove entries, configure choices, or add individual items before creating the merchant.</p></div><div class="es-catalog-toolbar"><label class="es-catalog-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" data-catalog-search placeholder="Search inventory…"></label><button type="button" class="es-secondary-button" data-action="add-item"><i class="fa-solid fa-plus"></i>Add Item</button><button type="button" class="es-generate-button {{#if buildRequired}}is-required{{/if}}" data-action="rebuild-catalog" {{#if buildDisabled}}disabled{{/if}}><i class="fa-solid {{#if catalogPreviewBuilt}}fa-arrows-rotate{{else}}fa-hammer{{/if}}"></i><span>{{buildLabel}}</span></button></div></section>
+
+      <div class="es-catalog-note {{#if structureDirty}}is-warning{{/if}}"><i class="fa-solid {{#if structureDirty}}fa-triangle-exclamation{{else}}{{#if catalogPreviewBuilt}}fa-wand-magic-sparkles{{else}}fa-circle-info{{/if}}{{/if}}"></i><span>{{#if structureDirty}}{{#if catalogPreviewBuilt}}<strong>Preview needs rebuild</strong>Catalog groups or source compendiums changed. Rebuild before creating the merchant; valid manual edits will be preserved.{{else}}<strong>Catalog selection ready</strong>Build the selected catalog groups to populate the preview.{{/if}}{{else}}{{#if catalogPreviewBuilt}}<strong>Compact choices</strong>Entries such as Weapon +1 show a formula like “400 gp + weapon price”. The player chooses the concrete item before confirming payment.{{else}}<strong>Catalog or manual shop</strong>Select catalog groups and choose Build Catalog, or use Add Item to create a merchant entirely by hand.{{/if}}{{/if}}</span></div>
+
+      <div class="es-stock-table es-catalog-stock-table">
+        <div class="es-stock-head"><span>Item</span><span>Catalog</span><span>Rarity</span><span>Price</span><span>Qty.</span><span></span></div>
+        <div class="es-stock-body">
+          {{#each stock}}
+          <article class="es-stock-row {{#if isChoice}}is-choice-row{{/if}}" data-stock-row data-search="{{name}} {{categoryLabel}} {{groupLabel}} {{rarityLabel}}">
+            {{#if isChoice}}
+            <div class="es-item-cell"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small><b class="es-choice-badge">CHOICE · {{optionCount}} OPTIONS</b> {{sourceLabel}}</small></span><i class="fa-solid fa-layer-group"></i></div>
+            {{else}}
+            <button type="button" class="es-item-cell es-item-open" data-action="open-item" data-row-id="{{rowId}}" title="Open item sheet"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{sourceLabel}}</small></span><i class="fa-solid fa-up-right-from-square"></i></button>
+            {{/if}}
+            <span class="es-category-chip">{{groupLabel}}</span><span class="es-rarity-chip {{rarityClass}}">{{rarityLabel}}</span>
+            <label class="es-item-price"><span><input type="number" min="0" step="0.01" value="{{priceInputValue}}" data-price="{{rowId}}"><b>gp</b></span>{{#if isChoice}}<small>{{displayPrice}}</small>{{/if}}</label>
+            {{#if isChoice}}<span class="es-infinite-qty" title="Choice entries are always available">∞</span>{{else}}<input class="es-quantity" type="number" min="{{quantityMin}}" max="999" step="{{quantityStep}}" value="{{quantity}}" data-quantity="{{rowId}}">{{/if}}
+            <div class="es-row-actions">{{#if isChoice}}<button type="button" data-action="configure-choice" data-row-id="{{rowId}}" title="Configure available choices"><i class="fa-solid fa-gear"></i></button>{{/if}}<button type="button" data-action="remove-item" data-row-id="{{rowId}}" title="Remove from catalog"><i class="fa-solid fa-xmark"></i></button></div>
+          </article>
+          {{else}}<div class="es-empty-state"><i class="fa-solid fa-box-open"></i><h3>No shop entries yet</h3><p>Build one or more catalog groups, or use Add Item for a fully manual merchant.</p></div>{{/each}}
+        </div>
+      </div>
+
+      <footer class="es-footer"><div class="es-footer-note"><i class="fa-solid fa-shield-halved"></i><span><strong>Safe refresh</strong>Existing NPC features and manually added inventory are preserved. Only prior EasyShops-generated stock is replaced.</span></div><button type="button" class="es-apply-button" data-action="apply" {{#if canApply}}{{#if busy}}disabled{{/if}}{{else}}disabled{{/if}}><i class="fa-solid fa-store"></i><span>{{#if isExistingMerchant}}Refresh Catalog Merchant{{else}}Create Catalog Merchant{{/if}}</span></button></footer>
+    </main>
+  </div>
+</form>

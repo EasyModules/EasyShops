@@ -37,8 +37,6 @@ export function migrateConfiguration(source = {}) {
   const rawProfiles = Array.isArray(cloned.profiles) ? cloned.profiles : (cloned.profile ? [cloned.profile] : []);
   cloned.profiles = unique(rawProfiles.map(id => PROFILE_MIGRATIONS[id] ?? id)).filter(id => SHOP_PROFILES[id]);
   cloned.categoriesCustomized ??= false;
-  // Non-customized category sets always follow the current profile definitions. This is
-  // intentional: profile balancing changes must not leave legacy categories silently enabled.
   cloned.enabledCategories = !cloned.categoriesCustomized
     ? defaultCategoriesForProfiles(cloned.profiles)
     : Array.isArray(cloned.enabledCategories) && cloned.enabledCategories.length

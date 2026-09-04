@@ -59,6 +59,101 @@ export function getProperties(entry) {
   return [];
 }
 
+
+const ITEM_SUBTYPE_LABELS = Object.freeze({
+  simpleM: "Simple Melee Weapon", simpleR: "Simple Ranged Weapon",
+  martialM: "Martial Melee Weapon", martialR: "Martial Ranged Weapon",
+  light: "Light Armor", medium: "Medium Armor", heavy: "Heavy Armor", shield: "Shield",
+  ammo: "Ammunition", trinket: "Adventuring Gear", tool: "Tool"
+});
+
+const WEAPON_PROPERTY_LABELS = Object.freeze({
+  amm: "Ammunition", fin: "Finesse", hvy: "Heavy", lgt: "Light", lod: "Loading",
+  rch: "Reach", rel: "Reload", ret: "Returning", spc: "Special", thr: "Thrown",
+  two: "Two-Handed", ver: "Versatile"
+});
+
+function titleCase(value) {
+  return String(value ?? "")
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .replace(/\b\w/g, letter => letter.toUpperCase());
+}
+
+export function publicDescriptionHtml(html) {
+  const source = String(html ?? "").trim();
+  if (!source) return "";
+  return source
+    .replace(/<section\b[^>]*class=["'][^"']*\bsecret\b[^"']*["'][^>]*>[\s\S]*?<\/section>/gi, "")
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+    .trim();
+}
+
+function damageFormula(part) {
+  const number = Number(part?.number ?? 0);
+  const denomination = Number(part?.denomination ?? 0);
+  if (!(number > 0) || !(denomination > 0)) return "";
+  const types = Array.isArray(part?.types) ? part.types.filter(Boolean).map(titleCase) : [];
+  return `${number}d${denomination}${types.length ? ` ${types.join("/")}` : ""}`;
+}
+
+export function mechanicalDescriptionHtml(entry) {
+  if (!entry) return "";
+  const type = String(entry.type ?? "");
+  const subtype = String(getProperty(entry, "system.type.value", ""));
+  const typeLabel = ITEM_SUBTYPE_LABELS[subtype] ?? titleCase(subtype || type || "Item");
+  const weightValue = Number(getProperty(entry, "system.weight.value", 0));
+  const weightUnits = String(getProperty(entry, "system.weight.units", "lb") || "lb");
+
+  if (type === "weapon") {
+    const baseDamage = damageFormula(getProperty(entry, "system.damage.base", null));
+    const versatile = damageFormula(getProperty(entry, "system.damage.versatile", null));
+    const mastery = String(getProperty(entry, "system.mastery", "") || "");
+    const properties = getProperties(entry)
+      .map(property => WEAPON_PROPERTY_LABELS[property] ?? titleCase(property))
+      .filter(Boolean);
+    const range = Number(getProperty(entry, "system.range.value", 0));
+    const longRange = Number(getProperty(entry, "system.range.long", 0));
+    const pieces = [];
+    if (baseDamage) pieces.push(`<strong>Damage:</strong> ${escapeHtml(baseDamage)}.`);
+    if (versatile) pieces.push(`<strong>Versatile:</strong> ${escapeHtml(versatile)}.`);
+    if (range > 0) pieces.push(`<strong>Range:</strong> ${range}${longRange > range ? `/${longRange}` : ""} ft.`);
+    if (mastery) pieces.push(`<strong>Mastery:</strong> ${escapeHtml(titleCase(mastery))}.`);
+    if (properties.length) pieces.push(`<strong>Properties:</strong> ${escapeHtml(properties.join(", "))}.`);
+    if (weightValue > 0) pieces.push(`<strong>Weight:</strong> ${weightValue} ${escapeHtml(weightUnits)}.`);
+    return `<p><strong>${escapeHtml(typeLabel)}.</strong>${pieces.length ? ` ${pieces.join(" ")}` : ""}</p>`;
+  }
+
+  if (type === "equipment") {
+    const armorValue = Number(getProperty(entry, "system.armor.value", 0));
+    const dex = Number(getProperty(entry, "system.armor.dex", 0));
+    const strength = Number(getProperty(entry, "system.strength", 0));
+    const properties = getProperties(entry);
+    const pieces = [];
+    if (armorValue > 0) {
+      const armorLabel = subtype === "shield" ? `+${armorValue} AC` : `AC ${armorValue}${dex > 0 ? ` + Dex (max ${dex})` : ""}`;
+      pieces.push(`<strong>Armor Class:</strong> ${escapeHtml(armorLabel)}.`);
+    }
+    if (strength > 0) pieces.push(`<strong>Strength:</strong> ${strength} required.`);
+    if (properties.includes("stealthDisadvantage")) pieces.push("<strong>Stealth:</strong> Disadvantage.");
+    if (weightValue > 0) pieces.push(`<strong>Weight:</strong> ${weightValue} ${escapeHtml(weightUnits)}.`);
+    return `<p><strong>${escapeHtml(typeLabel)}.</strong>${pieces.length ? ` ${pieces.join(" ")}` : ""}</p>`;
+  }
+
+  const pieces = [];
+  if (weightValue > 0) pieces.push(`<strong>Weight:</strong> ${weightValue} ${escapeHtml(weightUnits)}.`);
+  const capacity = Number(getProperty(entry, "system.capacity.weight.value", 0));
+  const capacityUnits = String(getProperty(entry, "system.capacity.weight.units", "lb") || "lb");
+  if (capacity > 0) pieces.push(`<strong>Capacity:</strong> ${capacity} ${escapeHtml(capacityUnits)}.`);
+  return `<p><strong>${escapeHtml(typeLabel)}.</strong>${pieces.length ? ` ${pieces.join(" ")}` : ""}</p>`;
+}
+
+export function catalogDescriptionHtml(entry) {
+  const explicit = publicDescriptionHtml(getProperty(entry, "system.description.value", ""));
+  if (explicit) return explicit;
+  return mechanicalDescriptionHtml(entry);
+}
+
 export function weaponClass(entry) {
   const subtype = normalizeText(getProperty(entry, "system.type.value", ""));
   if (/martial|mar/.test(subtype)) return "martial";
@@ -70,7 +165,5 @@ export function weaponClass(entry) {
   if (martialNames.test(text)) return "martial";
   const simpleNames = /\b(club|dagger|greatclub|handaxe|javelin|light hammer|mace|quarterstaff|sickle|spear|light crossbow|dart|shortbow|sling)\b/;
   if (simpleNames.test(text)) return "simple";
-  // Generic magic-weapon documents can legally represent either class. They are
-  // exposed through both stock categories instead of being mislabeled as simple.
   return "";
 }

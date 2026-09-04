@@ -4,14 +4,14 @@
     <div class="es-settings-heading">
       <span class="es-settings-kicker">EasyModules · World Configuration</span>
       <h1>EasyShops Configuration</h1>
-      <p>Choose which installed compendiums EasyShops may use when it builds new merchant inventories.</p>
+      <p>Choose which installed compendiums EasyShops may use when it builds merchants.</p>
     </div>
-    <button type="button" class="es-settings-restore" data-action="restore-defaults" title="Restore the recommended SRD source selection in this form">
+    <button type="button" class="es-settings-restore" data-action="restore-defaults">
       <i class="fa-solid fa-arrow-rotate-left"></i><span>Restore defaults</span>
     </button>
   </header>
 
-  <section class="es-settings-metrics" aria-label="Selected source summary">
+  <section class="es-settings-metrics">
     <div><i class="fa-solid fa-layer-group"></i><span><strong data-selected-count>{{selectedCount}}</strong><small>Sources selected</small></span></div>
     <div><i class="fa-solid fa-box-open"></i><span><strong data-selected-goods>{{selectedGoods}}</strong><small>Compatible goods</small></span></div>
     <div><i class="fa-solid fa-scroll"></i><span><strong data-selected-spells>{{selectedSpells}}</strong><small>Available spells</small></span></div>
@@ -25,34 +25,82 @@
         <div>
           <span>Inventory Sources</span>
           <h2>Default compendiums</h2>
-          <p>These sources are preselected whenever a new Merchant Builder opens. Spell packs supply ready-to-use spell scrolls.</p>
+          <p>These sources are preselected whenever a new builder opens. 2024 and 2014 SRD packs are shown separately.</p>
         </div>
       </div>
 
       <div class="es-settings-toolbar">
         <label class="es-settings-search">
           <i class="fa-solid fa-magnifying-glass"></i>
-          <input type="search" data-source-search placeholder="Search installed compendiums…" aria-label="Search installed compendiums">
+          <input type="search" data-source-search placeholder="Search installed compendiums…">
         </label>
-        <div class="es-settings-actions" role="group" aria-label="Source selection shortcuts">
-          <button type="button" data-action="select-recommended"><i class="fa-solid fa-shield-halved"></i>SRD defaults</button>
-          <button type="button" data-action="select-system"><i class="fa-solid fa-dice-d20"></i>System</button>
-          <button type="button" data-action="select-visible"><i class="fa-solid fa-check-double"></i>Visible</button>
-          <button type="button" data-action="clear-visible"><i class="fa-solid fa-eraser"></i>Clear</button>
+        <div class="es-settings-actions">
+          <button type="button" data-action="select-recommended">Recommended SRD</button>
+          <button type="button" data-action="select-system">All D&amp;D 5e</button>
+          <button type="button" data-action="select-visible">Select visible</button>
+          <button type="button" data-action="clear-visible">Clear visible</button>
         </div>
       </div>
 
       <div class="es-settings-source-list">
-        {{#if hasRecommended}}
+        {{#if hasRecommended2024}}
         <section class="es-settings-source-group">
-          <div class="es-settings-group-title"><span>Recommended SRD</span><small>EasyShops defaults</small></div>
-          {{#each recommended}}
+          <div class="es-settings-group-title">
+            <span>D&amp;D 5e 2024 SRD</span>
+            <small>Current rules · recommended</small>
+          </div>
+          {{#each recommended2024}}
           <label class="es-settings-source-row {{#if selected}}is-selected{{/if}}" data-source-row data-search="{{searchText}}" data-goods="{{compatibleCount}}" data-spells="{{spellCount}}" data-official="true" data-package-type="{{packageType}}">
             <input type="checkbox" name="sourcePacks" value="{{id}}" {{#if selected}}checked{{/if}}>
             <span class="es-settings-check"><i class="fa-solid fa-check"></i></span>
             <span class="es-settings-source-icon"><i class="fa-solid fa-book-open"></i></span>
-            <span class="es-settings-source-copy"><strong>{{label}}</strong><small>{{id}}</small></span>
-            <span class="es-settings-source-meta"><b>{{goodsLabel}}</b><b>{{spellsLabel}}</b><em>SRD default</em></span>
+            <span class="es-settings-source-copy">
+              <span class="es-settings-source-title"><strong>{{label}}</strong><em class="es-settings-edition is-2024">2024 SRD</em></span>
+              <small title="{{id}}">{{id}}</small>
+            </span>
+            <span class="es-settings-source-meta"><b>{{goodsLabel}}</b><b>{{spellsLabel}}</b><em>Default</em></span>
+          </label>
+          {{/each}}
+        </section>
+        {{/if}}
+
+        {{#if hasRecommended2014}}
+        <section class="es-settings-source-group">
+          <div class="es-settings-group-title">
+            <span>D&amp;D 5e 2014 SRD</span>
+            <small>Legacy rules · supported</small>
+          </div>
+          {{#each recommended2014}}
+          <label class="es-settings-source-row {{#if selected}}is-selected{{/if}}" data-source-row data-search="{{searchText}}" data-goods="{{compatibleCount}}" data-spells="{{spellCount}}" data-official="true" data-package-type="{{packageType}}">
+            <input type="checkbox" name="sourcePacks" value="{{id}}" {{#if selected}}checked{{/if}}>
+            <span class="es-settings-check"><i class="fa-solid fa-check"></i></span>
+            <span class="es-settings-source-icon"><i class="fa-solid fa-book-open"></i></span>
+            <span class="es-settings-source-copy">
+              <span class="es-settings-source-title"><strong>{{label}}</strong><em class="es-settings-edition is-2014">2014 SRD</em></span>
+              <small title="{{id}}">{{id}}</small>
+            </span>
+            <span class="es-settings-source-meta"><b>{{goodsLabel}}</b><b>{{spellsLabel}}</b><em>Default</em></span>
+          </label>
+          {{/each}}
+        </section>
+        {{/if}}
+
+        {{#if hasRecommendedOther}}
+        <section class="es-settings-source-group">
+          <div class="es-settings-group-title">
+            <span>Additional D&amp;D 5e SRD</span>
+            <small>Shared supporting packs</small>
+          </div>
+          {{#each recommendedOther}}
+          <label class="es-settings-source-row {{#if selected}}is-selected{{/if}}" data-source-row data-search="{{searchText}}" data-goods="{{compatibleCount}}" data-spells="{{spellCount}}" data-official="true" data-package-type="{{packageType}}">
+            <input type="checkbox" name="sourcePacks" value="{{id}}" {{#if selected}}checked{{/if}}>
+            <span class="es-settings-check"><i class="fa-solid fa-check"></i></span>
+            <span class="es-settings-source-icon"><i class="fa-solid fa-book-open"></i></span>
+            <span class="es-settings-source-copy">
+              <span class="es-settings-source-title"><strong>{{label}}</strong><em class="es-settings-edition">SRD</em></span>
+              <small title="{{id}}">{{id}}</small>
+            </span>
+            <span class="es-settings-source-meta"><b>{{goodsLabel}}</b><b>{{spellsLabel}}</b><em>Default</em></span>
           </label>
           {{/each}}
         </section>
@@ -60,13 +108,16 @@
 
         {{#if hasSystemSources}}
         <section class="es-settings-source-group">
-          <div class="es-settings-group-title"><span>Other system sources</span><small>Installed with D&D 5e</small></div>
+          <div class="es-settings-group-title"><span>Other system sources</span><small>Installed with D&amp;D 5e</small></div>
           {{#each systemSources}}
           <label class="es-settings-source-row {{#if selected}}is-selected{{/if}}" data-source-row data-search="{{searchText}}" data-goods="{{compatibleCount}}" data-spells="{{spellCount}}" data-official="false" data-package-type="{{packageType}}">
             <input type="checkbox" name="sourcePacks" value="{{id}}" {{#if selected}}checked{{/if}}>
             <span class="es-settings-check"><i class="fa-solid fa-check"></i></span>
             <span class="es-settings-source-icon"><i class="fa-solid fa-book"></i></span>
-            <span class="es-settings-source-copy"><strong>{{label}}</strong><small>{{id}}</small></span>
+            <span class="es-settings-source-copy">
+              <span class="es-settings-source-title"><strong>{{label}}</strong>{{#if editionLabel}}<em class="es-settings-edition is-{{editionClass}}">{{editionLabel}}</em>{{/if}}</span>
+              <small title="{{id}}">{{id}}</small>
+            </span>
             <span class="es-settings-source-meta"><b>{{goodsLabel}}</b><b>{{spellsLabel}}</b><em>System</em></span>
           </label>
           {{/each}}
@@ -75,13 +126,16 @@
 
         {{#if hasModuleSources}}
         <section class="es-settings-source-group">
-          <div class="es-settings-group-title"><span>Module sources</span><small>Content provided by installed modules</small></div>
+          <div class="es-settings-group-title"><span>Module sources</span><small>Installed modules</small></div>
           {{#each moduleSources}}
           <label class="es-settings-source-row {{#if selected}}is-selected{{/if}}" data-source-row data-search="{{searchText}}" data-goods="{{compatibleCount}}" data-spells="{{spellCount}}" data-official="false" data-package-type="{{packageType}}">
             <input type="checkbox" name="sourcePacks" value="{{id}}" {{#if selected}}checked{{/if}}>
             <span class="es-settings-check"><i class="fa-solid fa-check"></i></span>
             <span class="es-settings-source-icon"><i class="fa-solid fa-puzzle-piece"></i></span>
-            <span class="es-settings-source-copy"><strong>{{label}}</strong><small>{{id}}</small></span>
+            <span class="es-settings-source-copy">
+              <span class="es-settings-source-title"><strong>{{label}}</strong>{{#if editionLabel}}<em class="es-settings-edition is-{{editionClass}}">{{editionLabel}}</em>{{/if}}</span>
+              <small title="{{id}}">{{id}}</small>
+            </span>
             <span class="es-settings-source-meta"><b>{{goodsLabel}}</b><b>{{spellsLabel}}</b><em>Module</em></span>
           </label>
           {{/each}}
@@ -89,21 +143,19 @@
         {{/if}}
 
         <div class="es-settings-search-empty" data-search-empty hidden>
-          <i class="fa-solid fa-magnifying-glass"></i>
-          <strong>No matching source</strong>
-          <span>Try a different compendium name or package ID.</span>
+          <i class="fa-solid fa-magnifying-glass"></i><strong>No matching source</strong><span>Try a different name or package ID.</span>
         </div>
       </div>
     </section>
 
     <aside class="es-settings-maintenance-card">
-      <div><i class="fa-solid fa-arrows-rotate"></i><span><strong>Catalog index</strong><small>Re-scan installed Item and Spell compendiums after adding or updating content modules.</small></span></div>
+      <div><i class="fa-solid fa-arrows-rotate"></i><span><strong>Catalog index</strong><small>Re-scan installed Item and Spell compendiums after content changes.</small></span></div>
       <button type="button" data-action="rebuild-catalog"><i class="fa-solid fa-rotate"></i>Rebuild index</button>
     </aside>
   </main>
 
   <footer class="es-settings-footer">
-    <div class="es-settings-footer-note"><i class="fa-solid fa-circle-info"></i><span><strong>Safe by design</strong><small>Changing sources affects future rolls and rerolls. It does not remove items from existing merchants.</small></span></div>
+    <div class="es-settings-footer-note"><i class="fa-solid fa-circle-info"></i><span><strong>Safe by design</strong><small>Changing sources affects future builders and rerolls.</small></span></div>
     <div class="es-settings-footer-actions">
       <button type="button" class="es-settings-cancel" data-action="cancel-settings">Cancel</button>
       <button type="button" class="es-settings-save" data-action="save-settings"><i class="fa-solid fa-floppy-disk"></i>Save Settings</button>
