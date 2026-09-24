@@ -54,7 +54,7 @@ export function scrollMeta(level, sourceRules = "") {
 }
 
 export const SETTINGS = Object.freeze({ SOURCE_PACKS: "sourcePacks", LAST_CONFIGURATION: "lastConfiguration" });
-export const SOURCE_DEFAULT_VERSION = 3;
+export const SOURCE_DEFAULT_VERSION = 4;
 export const SHOP_CONFIGURATION_VERSION = 5;
 export const OFFICIAL_SRD_PACKS = Object.freeze(["dnd5e.equipment24", "dnd5e.spells24", "dnd5e.items", "dnd5e.tradegoods", "dnd5e.spells"]);
 

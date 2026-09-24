@@ -19,10 +19,17 @@ import {
   sourceDataForStockEntry
 } from "./merchant.mjs";
 import { defaultSelectedPacks, saveSourcePacks } from "./state.mjs";
+import { recommendedPackIds } from "./sources.mjs";
 import { clamp, escapeHtml, formatGp, normalizeText, publicDescriptionHtml } from "./utils.mjs";
 import { isCatalogTradeInteractionId, requestCatalogGm } from "./catalog-runtime.mjs";
+import { resolutionChoiceValues, resolvedVariantName } from "./item-resolution.mjs";
+import {
+  abortStockWeightTransition,
+  beginStockWeightTransition,
+  finishStockWeightTransition
+} from "./stock-encumbrance.mjs";
 
-const CATALOG_STATE_VERSION = 4;
+const CATALOG_STATE_VERSION = 5;
 const CATEGORY_LABELS = Object.freeze({
   weapons: "Weapons & Ammunition",
   armor: "Armor & Shields",
@@ -121,6 +128,7 @@ function selectedPhysicalEntries(catalog, selectedPacks) {
     && !item.isGenericEnchantmentTemplate
     && !item.isExternalEnchantmentTemplate
     && !item.isAbstractChoiceTemplate
+    && !item.resolutionUnsupported
     && (item.isMagic || item.priceGp > 0));
 
   const mundaneBaseKeys = new Set();
@@ -181,7 +189,8 @@ function normalRow(item, groupId) {
     manualAdded: false,
     quantity: defaultQuantity(item),
     priceGp: Number(item.priceGp ?? 0),
-    priceCustomized: false
+    priceCustomized: false,
+    resolutionSeed: item.resolutionSeed ?? foundry.utils.randomID(16)
   };
 }
 
@@ -270,6 +279,11 @@ function compactChoiceOption(option, choice) {
     itemType: option.itemType,
     subtype: option.subtype,
     category: option.category,
+    packId: option.packId,
+    identifier: option.identifier,
+    resolutionKind: option.resolutionKind,
+    resolutionValue: option.resolutionValue,
+    resolutionSeed: option.resolutionSeed,
     builtInKey: option.builtInKey,
     builtInDescription: option.builtInDescription
   };
@@ -290,7 +304,7 @@ function compactChoiceOption(option, choice) {
 
   for (const key of [
     "isExternalEnchantment", "selfTemplateBase", "externalPriceNative", "isAbstractVariant",
-    "isVirtualScroll", "isVirtualEnchantment", "isConsumable", "isBuiltInItem"
+    "isVirtualScroll", "isVirtualEnchantment", "isConsumable", "isBuiltInItem", "isResolvedVariant"
   ]) {
     if (option[key]) compact[key] = true;
   }
@@ -608,6 +622,65 @@ function potionResistanceChoice(template) {
   return row;
 }
 
+function resolutionChoiceRow(item) {
+  const choices = resolutionChoiceValues(item.resolutionKind);
+  if (!choices.length) return null;
+  const priceGp = Number(item.priceGp ?? 0);
+  const row = {
+    rowId: foundry.utils.randomID(10),
+    id: `choice-resolution-${item.id}`,
+    uuid: `EasyShops.Choice.Resolution.${item.id}`,
+    name: item.name,
+    normalizedName: item.normalizedName,
+    img: item.img,
+    descriptionHtml: item.descriptionHtml ?? "",
+    category: item.category,
+    categoryLabel: `${item.categoryLabel} Choice`,
+    groupId: "magic",
+    isChoice: true,
+    choiceType: "resolution",
+    isMagic: true,
+    rarity: item.rarity,
+    rarityLabel: item.rarityLabel,
+    quantity: Infinity,
+    priceMode: "fixed",
+    fixedPriceGp: priceGp,
+    surchargeGp: 0
+  };
+  row.allOptions = choices.map(value => compactChoiceOption({
+    id: `${item.id}:${normalizeText(value)}`,
+    uuid: `EasyShops.Resolution.${item.id}.${normalizeText(value).replace(/\s+/g, "-")}`,
+    sourceUuid: item.sourceUuid ?? item.uuid,
+    packId: item.packId,
+    identifier: item.identifier,
+    resolutionKind: item.resolutionKind,
+    resolutionValue: value,
+    resolutionSeed: `${item.uuid}:${value}`,
+    isResolvedVariant: true,
+    name: resolvedVariantName(item, item.resolutionKind, value),
+    normalizedName: normalizeText(resolvedVariantName(item, item.resolutionKind, value)),
+    img: item.img,
+    itemType: item.itemType,
+    subtype: item.subtype,
+    category: item.category,
+    categoryLabel: item.categoryLabel,
+    rarity: item.rarity,
+    rarityRank: item.rarityRank,
+    rarityLabel: item.rarityLabel,
+    properties: item.properties,
+    sourceRules: item.sourceRules,
+    sourcePriceGp: priceGp,
+    priceGp,
+    priceQuantity: item.priceQuantity ?? 1,
+    isMagic: true,
+    isConsumable: item.isConsumable,
+    packLabel: item.packLabel
+  }, row));
+  row.options = [...row.allOptions];
+  row.priceFormula = formatGp(priceGp);
+  return row;
+}
+
 function special2024ChoiceRows(catalog, state) {
   const selected = new Set(state.selectedPacks ?? []);
   const rows = [];
@@ -696,6 +769,12 @@ export function buildCatalogStock(catalog, state) {
 
   if (groups.has("magic")) {
     const specialRows = special2024ChoiceRows(catalog, state);
+    const resolutionRows = [];
+    for (const item of physical.filter(item => item.isMagic && resolutionChoiceValues(item.resolutionKind).length)) {
+      if (item.sourceRules === "2014" && specialRows.some(row => legacySpecialFamilyMatch(item, row))) continue;
+      const row = resolutionChoiceRow(item);
+      if (row) resolutionRows.push(row);
+    }
     const replacementNames = new Set(
       specialRows.flatMap(row => row.allOptions ?? []).map(option => normalizeText(option.name))
     );
@@ -705,6 +784,7 @@ export function buildCatalogStock(catalog, state) {
     // a 2024 choice family materializes the same named legacy item, the 2024
     // family is authoritative and the 2014 concrete copy stays out of the list.
     for (const item of physical.filter(item => item.isMagic && item.rarity !== "artifact")) {
+      if (resolutionChoiceValues(item.resolutionKind).length) continue;
       if (item.sourceRules === "2014" && (
         replacementNames.has(normalizeText(item.name))
         || specialRows.some(row => legacySpecialFamilyMatch(item, row))
@@ -731,6 +811,7 @@ export function buildCatalogStock(catalog, state) {
       if (options.length) rows.push(enchantmentChoice(kind, Number(bonus), options.sort((a, b) => a.name.localeCompare(b.name))));
     }
 
+    rows.push(...resolutionRows);
     rows.push(...specialRows);
 
     const scrolls = virtualScrollEntries(catalog, magicState, { ignoreCaps: true });
@@ -797,7 +878,8 @@ function stockDescriptor(row) {
     quantity: Number(row.quantity ?? 1),
     priceGp: Number(row.priceGp ?? 0),
     priceCustomized: Boolean(row.priceCustomized),
-    manualAdded: Boolean(row.manualAdded)
+    manualAdded: Boolean(row.manualAdded),
+    resolutionSeed: row.resolutionSeed ?? ""
   };
 }
 
@@ -844,6 +926,23 @@ export function restoreCatalogStock(catalog, state, savedStock) {
     if (saved?.kind !== "item" || !saved.uuid || seen.has(`item:${saved.uuid}`)) continue;
     const candidate = (saved.manualAdded ? allCandidates : candidates).get(saved.uuid);
     if (!candidate) continue;
+
+    // v5 migration: rows that used to be ordinary items but now require an
+    // explicit permanent variant must never be restored in their unresolved
+    // form. Replace the legacy row with its resolved choice family when that
+    // family is part of the rebuilt catalog.
+    if (resolutionChoiceValues(candidate.resolutionKind).length) {
+      const replacementId = `choice-resolution-${candidate.id}`;
+      const replacement = choices.get(replacementId);
+      if (replacement && !seen.has(`choice:${replacementId}`)) {
+        const row = foundry.utils.deepClone(replacement);
+        row.rowId = foundry.utils.randomID(10);
+        restored.push(row);
+        seen.add(`choice:${replacementId}`);
+      }
+      continue;
+    }
+
     const fallbackGroup = candidate.isMagic
       ? "magic"
       : isMundaneWeapon(candidate)
@@ -859,6 +958,7 @@ export function restoreCatalogStock(catalog, state, savedStock) {
     row.priceGp = Math.max(0, Number(saved.priceGp ?? row.priceGp));
     row.priceCustomized = Boolean(saved.priceCustomized);
     row.manualAdded = Boolean(saved.manualAdded);
+    row.resolutionSeed = saved.resolutionSeed || row.resolutionSeed;
     restored.push(row);
     seen.add(`item:${saved.uuid}`);
   }
@@ -909,6 +1009,7 @@ function mergeCatalogRebuild(catalog, state, currentStock, removedKeys = new Set
         row.priceGp = Math.max(0, Number(prior.priceGp ?? row.priceGp));
         row.priceCustomized = true;
       }
+      row.resolutionSeed = prior.resolutionSeed || row.resolutionSeed;
       merged.push(row);
     }
   }
@@ -991,6 +1092,7 @@ export class CatalogShopApplication extends Application {
       : (this.catalogPreviewBuilt ? "Rebuild Catalog" : "Build Catalog");
     const buildDisabled = !hasGroups && !this.catalogPreviewBuilt;
 
+    const recommendedSet = new Set(recommendedPackIds(this.catalog));
     return {
       tokenName: this.token.name,
       tokenImg: this.token.document?.texture?.src ?? this.token.actor?.img ?? "icons/svg/mystery-man.svg",
@@ -1003,7 +1105,7 @@ export class CatalogShopApplication extends Application {
         packageType: pack.packageType,
         compatibleCount: pack.compatibleCount,
         spellCount: pack.spellCount,
-        officialDefault: OFFICIAL_SRD_PACKS.includes(pack.id),
+        officialDefault: recommendedSet.has(pack.id),
         selected: selectedSet.has(pack.id)
       })),
       stock: this.stock.map(item => {
@@ -1422,7 +1524,7 @@ function catalogOfferData(row) {
   const compact = choiceRow.options.map(option => compactChoiceOption(option, choiceRow));
   const compressed = compressChoiceOptions(compact);
   return {
-    version: 4,
+    version: 5,
     id: choiceRow.id,
     name: row.name,
     isChoice: Boolean(row.isChoice),
@@ -1451,7 +1553,8 @@ function choiceInstruction(row, offer) {
     ammunition: "ammunition type",
     scroll: "spell",
     external: "base item or variant",
-    abstract: "variant"
+    abstract: "variant",
+    resolution: "resolved variant"
   })[row.choiceType] ?? "option";
   return `<section class="es-catalog-choice-note"><p><strong>Purchase choice.</strong> Choose the ${noun} when purchasing. ${count} ${count === 1 ? "option is" : "options are"} available.</p><p><strong>Price:</strong> ${escapeHtml(offer.priceFormula)}</p></section>`;
 }
@@ -1569,6 +1672,10 @@ export async function applyCatalogMerchant(token, state, stock) {
 
   let mutationStarted = false;
   try {
+    await beginStockWeightTransition(actor, {
+      currentItems: [...existingGenerated, ...existingStaged],
+      nextPrepared: prepared
+    });
     mutationStarted = true;
 
     // Bulk inventory mutation must happen while Item Piles is disabled. Creating
@@ -1608,6 +1715,7 @@ export async function applyCatalogMerchant(token, state, stock) {
 
     if (boundary.wasMerchant) await api.updateItemPile(tokenDocument, pileSettings);
     else await api.turnTokensIntoItemPiles(tokenDocument, { pileSettings });
+    await finishStockWeightTransition(actor);
   } catch (error) {
     if (mutationStarted) {
       try {
@@ -1617,6 +1725,9 @@ export async function applyCatalogMerchant(token, state, stock) {
         await restoreMerchantBoundary(token, boundary);
       } catch (rollbackError) {
         console.error(`${MODULE_ID} | Catalog rollback failed`, rollbackError);
+      } finally {
+        try { await abortStockWeightTransition(actor); }
+        catch (weightError) { console.warn(`${MODULE_ID} | Could not restore catalog stock-weight exemption after rollback.`, weightError); }
       }
     }
     throw error;

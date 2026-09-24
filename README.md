@@ -21,24 +21,27 @@ EasyShops does not create a disposable default actor. Select an existing NPC tok
 - Concrete +1, +2, and +3 equipment variants where appropriate.
 - Package-aware ammunition pricing and quantities.
 - Editable prices and quantities, item previews, locking, rerolls, and safe stock refresh.
+- Permanent treasure variants are resolved before generated stock is embedded (for example Armor of Resistance damage type, Carpet of Flying size, Manual of Golems type, Prayer Beads, and starting-use counts).
 
 ### Catalog Shop
 
 - Complete selectable catalogs for **Weapons & Ammunition**, **Armor & Shields**, **Magic Items**, and **Mundane Goods**.
 - Catalog groups are optional: a GM may create a shop entirely from manually added individual items.
 - Lightweight virtual catalog offers keep large merchants practical instead of embedding hundreds of complete D&D item documents up front.
+- Merchant stock keeps its real item weights but is excluded from the NPC's carrying-capacity calculation through a synchronized EasyShops stock-weight exemption, preventing dnd5e encumbrance races during refresh.
 - Generic +1/+2/+3 weapons, armor, shields, and ammunition are compacted into **Choice Entries**.
 - Spell scrolls are compacted by spell level and resolved to a real spell scroll at purchase time.
 - D&D 5e 2024 enchantment templates such as Vorpal Sword, Flame Tongue, Demon Armor, Armor of Resistance, Elven Chain, Luck Blade, and similar families let the player choose the valid base item before purchase.
 - Purchase dialogs include search, base-item mechanics, magical-property descriptions, option-specific pricing, and a final Item Piles price confirmation.
 - The real D&D 5e item is materialized only when purchased, preserving the system's own activities, effects, riders, restrictions, and item data.
+- Legacy magic items with an unresolved permanent identity are presented as resolved choices rather than raw compendium placeholders; incomplete stored-spell items are withheld until a safe stored-spell resolver exists.
 - Safe refresh preserves manual inventory and only replaces stock managed by EasyShops.
 
 ## Requirements
 
-- Foundry Virtual Tabletop v13 through v14 (verified on v14.365)
-- D&D 5e system 5.3.0 or newer (verified on 5.3.3)
-- EasyModules Hub 1.0.6 or newer (required)
+- Foundry Virtual Tabletop v13 through v14 (verified on v14.367)
+- D&D 5e system 5.3.0 or newer (verified on 6.0.3)
+- EasyModules Hub 1.0.8 or newer (optional)
 - Item Piles 3.3.0 or newer (tested on 3.3.4)
 - Item Piles: D&D 5e
 
@@ -50,7 +53,7 @@ Paste this manifest URL into Foundry VTT's **Install Module** manifest field:
 https://github.com/EasyModules/EasyShops/releases/latest/download/module.json
 ```
 
-Enable **EasyModules Hub**, **EasyShops**, **Item Piles**, and **Item Piles: D&D 5e** in the world.
+Enable **EasyShops**, **Item Piles**, and **Item Piles: D&D 5e** in the world. EasyModules Hub is optional and adds centralized access when enabled.
 
 ## Getting Started
 
@@ -77,15 +80,16 @@ Enable **EasyModules Hub**, **EasyShops**, **Item Piles**, and **Item Piles: D&D
 
 Open configuration from either:
 
-- **EasyModules Hub → EasyShops → Configure**
+- **EasyModules Hub → EasyShops → Configure** (when enabled)
 - **Game Settings → Configure Settings → Module Settings → EasyShops Configuration**
 
 The configuration controls the default Item and Spell compendiums used by new builders. It includes:
 
-- separate, clearly labeled **D&D 5e 2024 SRD** and **D&D 5e 2014 SRD** source groups;
-- full package IDs for unambiguous source identification;
-- searchable sources grouped into recommended SRD, other system sources, and module-provided sources;
-- one-click recommended-SRD and all-system selection;
+- **Recommended for this world** sources based on the active D&D 5e rules edition and Compendium Browser source configuration;
+- PHB 2024 preference over redundant SRD 2024 content when the premium/source pack is available;
+- full package IDs plus PHB/SRD edition and D&D 5e enabled/disabled status for unambiguous source identification;
+- searchable sources grouped into recommended, other system, and module/world-provided sources;
+- one-click recommended-for-this-world and all-system selection;
 - filtered select/clear actions;
 - live totals for selected sources, compatible goods, and available spells;
 - non-destructive **Restore defaults**;
@@ -95,9 +99,11 @@ Source selection is a **world setting**. Changing it affects future builds and r
 
 ## D&D 5e 2014 / 2024 Handling
 
-EasyShops reads each item's own source rules where available and keeps 2014 and 2024 mechanics distinct. This includes rarity-price fallbacks, spell-scroll prices, ammunition package behavior, and scalable magic-item handling.
+EasyShops reads each item's own source rules where available and keeps 2014 and 2024 mechanics distinct. In modern worlds, duplicate names prefer explicit World overrides, then PHB 2024, then SRD 5.2/2024 before legacy fallbacks. The catalog also respects D&D 5e `packSourceConfiguration` when choosing recommended defaults. This includes rarity-price fallbacks, spell-scroll prices, ammunition package behavior, and scalable magic-item handling. Concrete official magic gear that declares a physical `baseItem` is priced as the magic value plus the matching mundane item's cost before it enters stock, so previews, price caps, generated inventory, and the final merchant all agree.
 
 When a 2024 template family is available, redundant legacy concrete variants are suppressed from Catalog Shops to avoid duplicate merchandise. Unique items remain concrete items.
+
+EasyShops also resolves permanent treasure state before delivery. A generated or purchased item is never intentionally left as a known unresolved Armor of Resistance / Vulnerability, Dragon Scale Mail, Manual of Golems, Carpet of Flying, Potion of Resistance, Prayer Beads, Robe of Useful Items, or supported starting-quantity placeholder. Resolution is seeded per stock entry so retries do not silently reroll the item. Ring of Spell Storing and Ioun Stone of Reserve are currently excluded from automatic stock because their initial stored spells require a dedicated spell-storage resolver.
 
 EasyShops reads compendium data at runtime. It does not bundle D&D item documents, spell descriptions, monster data, or rulebook text.
 
@@ -126,7 +132,7 @@ The API is also exposed through the Foundry module API for `easy-shops`.
 
 ## Compatibility
 
-EasyShops supports Foundry VTT v13 through v14 and is verified against **Foundry 14.365 / D&D 5e 5.3.3**. Catalog purchases have been developed against **Item Piles 3.3.4** using its public merchant, pricing, transaction, and render hooks.
+EasyShops supports Foundry VTT v13 through v14 and is verified against **Foundry 14.367 / D&D 5e 6.0.3**. Catalog purchases have been developed against **Item Piles 3.3.4** using its public merchant, pricing, transaction, and render hooks.
 
 Major Foundry, D&D 5e, Item Piles, or Item Piles: D&D 5e updates should be regression-tested before verified compatibility is increased. See [COMPATIBILITY.md](COMPATIBILITY.md) for notes.
 

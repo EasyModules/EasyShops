@@ -25,7 +25,7 @@
         <div>
           <span>Inventory Sources</span>
           <h2>Default compendiums</h2>
-          <p>These sources are preselected whenever a new builder opens. 2024 and 2014 SRD packs are shown separately.</p>
+          <p>Recommended sources follow this world's D&D 5e rules and Compendium Browser configuration. You can still manually select any installed source.</p>
         </div>
       </div>
 
@@ -35,7 +35,7 @@
           <input type="search" data-source-search placeholder="Search installed compendiums…">
         </label>
         <div class="es-settings-actions">
-          <button type="button" data-action="select-recommended">Recommended SRD</button>
+          <button type="button" data-action="select-recommended">Recommended for this world</button>
           <button type="button" data-action="select-system">All D&amp;D 5e</button>
           <button type="button" data-action="select-visible">Select visible</button>
           <button type="button" data-action="clear-visible">Clear visible</button>
@@ -43,64 +43,22 @@
       </div>
 
       <div class="es-settings-source-list">
-        {{#if hasRecommended2024}}
+        {{#if hasRecommended}}
         <section class="es-settings-source-group">
           <div class="es-settings-group-title">
-            <span>D&amp;D 5e 2024 SRD</span>
-            <small>Current rules · recommended</small>
+            <span>Recommended for this world</span>
+            <small>Rules edition + D&D 5e enabled sources</small>
           </div>
-          {{#each recommended2024}}
-          <label class="es-settings-source-row {{#if selected}}is-selected{{/if}}" data-source-row data-search="{{searchText}}" data-goods="{{compatibleCount}}" data-spells="{{spellCount}}" data-official="true" data-package-type="{{packageType}}">
+          {{#each recommended}}
+          <label class="es-settings-source-row {{#if selected}}is-selected{{/if}}" data-source-row data-search="{{searchText}}" data-goods="{{compatibleCount}}" data-spells="{{spellCount}}" data-official="{{isOfficial}}" data-recommended="true" data-source-enabled="{{sourceEnabled}}" data-package-type="{{packageType}}">
             <input type="checkbox" name="sourcePacks" value="{{id}}" {{#if selected}}checked{{/if}}>
             <span class="es-settings-check"><i class="fa-solid fa-check"></i></span>
             <span class="es-settings-source-icon"><i class="fa-solid fa-book-open"></i></span>
             <span class="es-settings-source-copy">
-              <span class="es-settings-source-title"><strong>{{label}}</strong><em class="es-settings-edition is-2024">2024 SRD</em></span>
-              <small title="{{id}}">{{id}}</small>
+              <span class="es-settings-source-title"><strong>{{label}}</strong>{{#if editionLabel}}<em class="es-settings-edition is-{{editionClass}}">{{editionLabel}}</em>{{/if}}</span>
+              <small title="{{id}}">{{id}} · {{sourceStatus}}</small>
             </span>
-            <span class="es-settings-source-meta"><b>{{goodsLabel}}</b><b>{{spellsLabel}}</b><em>Default</em></span>
-          </label>
-          {{/each}}
-        </section>
-        {{/if}}
-
-        {{#if hasRecommended2014}}
-        <section class="es-settings-source-group">
-          <div class="es-settings-group-title">
-            <span>D&amp;D 5e 2014 SRD</span>
-            <small>Legacy rules · supported</small>
-          </div>
-          {{#each recommended2014}}
-          <label class="es-settings-source-row {{#if selected}}is-selected{{/if}}" data-source-row data-search="{{searchText}}" data-goods="{{compatibleCount}}" data-spells="{{spellCount}}" data-official="true" data-package-type="{{packageType}}">
-            <input type="checkbox" name="sourcePacks" value="{{id}}" {{#if selected}}checked{{/if}}>
-            <span class="es-settings-check"><i class="fa-solid fa-check"></i></span>
-            <span class="es-settings-source-icon"><i class="fa-solid fa-book-open"></i></span>
-            <span class="es-settings-source-copy">
-              <span class="es-settings-source-title"><strong>{{label}}</strong><em class="es-settings-edition is-2014">2014 SRD</em></span>
-              <small title="{{id}}">{{id}}</small>
-            </span>
-            <span class="es-settings-source-meta"><b>{{goodsLabel}}</b><b>{{spellsLabel}}</b><em>Default</em></span>
-          </label>
-          {{/each}}
-        </section>
-        {{/if}}
-
-        {{#if hasRecommendedOther}}
-        <section class="es-settings-source-group">
-          <div class="es-settings-group-title">
-            <span>Additional D&amp;D 5e SRD</span>
-            <small>Shared supporting packs</small>
-          </div>
-          {{#each recommendedOther}}
-          <label class="es-settings-source-row {{#if selected}}is-selected{{/if}}" data-source-row data-search="{{searchText}}" data-goods="{{compatibleCount}}" data-spells="{{spellCount}}" data-official="true" data-package-type="{{packageType}}">
-            <input type="checkbox" name="sourcePacks" value="{{id}}" {{#if selected}}checked{{/if}}>
-            <span class="es-settings-check"><i class="fa-solid fa-check"></i></span>
-            <span class="es-settings-source-icon"><i class="fa-solid fa-book-open"></i></span>
-            <span class="es-settings-source-copy">
-              <span class="es-settings-source-title"><strong>{{label}}</strong><em class="es-settings-edition">SRD</em></span>
-              <small title="{{id}}">{{id}}</small>
-            </span>
-            <span class="es-settings-source-meta"><b>{{goodsLabel}}</b><b>{{spellsLabel}}</b><em>Default</em></span>
+            <span class="es-settings-source-meta"><b>{{goodsLabel}}</b><b>{{spellsLabel}}</b><em>Recommended</em></span>
           </label>
           {{/each}}
         </section>
@@ -110,13 +68,13 @@
         <section class="es-settings-source-group">
           <div class="es-settings-group-title"><span>Other system sources</span><small>Installed with D&amp;D 5e</small></div>
           {{#each systemSources}}
-          <label class="es-settings-source-row {{#if selected}}is-selected{{/if}}" data-source-row data-search="{{searchText}}" data-goods="{{compatibleCount}}" data-spells="{{spellCount}}" data-official="false" data-package-type="{{packageType}}">
+          <label class="es-settings-source-row {{#if selected}}is-selected{{/if}}" data-source-row data-search="{{searchText}}" data-goods="{{compatibleCount}}" data-spells="{{spellCount}}" data-official="false" data-recommended="false" data-source-enabled="{{sourceEnabled}}" data-package-type="{{packageType}}">
             <input type="checkbox" name="sourcePacks" value="{{id}}" {{#if selected}}checked{{/if}}>
             <span class="es-settings-check"><i class="fa-solid fa-check"></i></span>
             <span class="es-settings-source-icon"><i class="fa-solid fa-book"></i></span>
             <span class="es-settings-source-copy">
               <span class="es-settings-source-title"><strong>{{label}}</strong>{{#if editionLabel}}<em class="es-settings-edition is-{{editionClass}}">{{editionLabel}}</em>{{/if}}</span>
-              <small title="{{id}}">{{id}}</small>
+              <small title="{{id}}">{{id}} · {{sourceStatus}}</small>
             </span>
             <span class="es-settings-source-meta"><b>{{goodsLabel}}</b><b>{{spellsLabel}}</b><em>System</em></span>
           </label>
@@ -126,15 +84,15 @@
 
         {{#if hasModuleSources}}
         <section class="es-settings-source-group">
-          <div class="es-settings-group-title"><span>Module sources</span><small>Installed modules</small></div>
+          <div class="es-settings-group-title"><span>Module &amp; world sources</span><small>Installed modules and world compendiums</small></div>
           {{#each moduleSources}}
-          <label class="es-settings-source-row {{#if selected}}is-selected{{/if}}" data-source-row data-search="{{searchText}}" data-goods="{{compatibleCount}}" data-spells="{{spellCount}}" data-official="false" data-package-type="{{packageType}}">
+          <label class="es-settings-source-row {{#if selected}}is-selected{{/if}}" data-source-row data-search="{{searchText}}" data-goods="{{compatibleCount}}" data-spells="{{spellCount}}" data-official="false" data-recommended="false" data-source-enabled="{{sourceEnabled}}" data-package-type="{{packageType}}">
             <input type="checkbox" name="sourcePacks" value="{{id}}" {{#if selected}}checked{{/if}}>
             <span class="es-settings-check"><i class="fa-solid fa-check"></i></span>
             <span class="es-settings-source-icon"><i class="fa-solid fa-puzzle-piece"></i></span>
             <span class="es-settings-source-copy">
               <span class="es-settings-source-title"><strong>{{label}}</strong>{{#if editionLabel}}<em class="es-settings-edition is-{{editionClass}}">{{editionLabel}}</em>{{/if}}</span>
-              <small title="{{id}}">{{id}}</small>
+              <small title="{{id}}">{{id}} · {{sourceStatus}}</small>
             </span>
             <span class="es-settings-source-meta"><b>{{goodsLabel}}</b><b>{{spellsLabel}}</b><em>Module</em></span>
           </label>

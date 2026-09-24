@@ -6,7 +6,13 @@ import {
   SHOP_CONFIGURATION_VERSION
 } from "./constants.mjs";
 import { migrateConfiguration, profileSummary, saveSourcePacks } from "./state.mjs";
-import { clamp, getProperty, unique } from "./utils.mjs";
+import { clamp, getProperty, normalizeRarities, setPrimaryRarity, unique } from "./utils.mjs";
+import { resolveShopItemDocument } from "./item-resolution.mjs";
+import {
+  abortStockWeightTransition,
+  beginStockWeightTransition,
+  finishStockWeightTransition
+} from "./stock-encumbrance.mjs";
 
 function itemPileApi() {
   const api = game.itempiles?.API;
@@ -195,6 +201,12 @@ function applyEnchantmentChange(data, change) {
   const rawValue = replaceEnchantmentPlaceholder(change.value, current);
   const type = String(change.type ?? "override");
 
+  if (key === "system.rarity" || key === "system.rarities") {
+    const rarity = normalizeRarities(rawValue)[0] ?? String(rawValue ?? "");
+    setPrimaryRarity(data, rarity);
+    return;
+  }
+
   if (key === "system.properties") {
     const properties = Array.isArray(current) ? [...current] : current instanceof Set ? [...current] : [];
     const additions = Array.isArray(rawValue) ? rawValue : [rawValue];
@@ -278,7 +290,7 @@ async function materializeEnchantment(entry) {
 
   data.name = entry.name;
   data.img = entry.img || data.img;
-  foundry.utils.setProperty(data, "system.rarity", entry.rarity);
+  setPrimaryRarity(data, entry.rarity);
   foundry.utils.setProperty(data, "system.price", { value: entry.priceGp, denomination: "gp" });
 
   const properties = getProperty(data, "system.properties", []);
@@ -343,7 +355,8 @@ export async function sourceDataForStockEntry(entry) {
   }
 
   const source = await fromUuid(entry.sourceUuid ?? entry.uuid);
-  return source?.toObject() ?? null;
+  if (!source) return null;
+  return resolveShopItemDocument(source, entry);
 }
 
 async function prepareGeneratedItems(stock, state) {
@@ -476,11 +489,14 @@ export async function applyMerchant(token, state, stock) {
       priceGp: item.priceGp,
       priceQuantity: item.priceQuantity ?? 1,
       priceCustomized: Boolean(item.priceCustomized),
+      resolutionKind: item.resolutionKind ?? "",
+      resolutionSeed: item.resolutionSeed ?? "",
       name: item.name
     }))
   };
 
   try {
+    await beginStockWeightTransition(actor, { currentItems: previousGenerated, nextPrepared: prepared });
     mutationStarted = true;
     if (boundary.wasMerchant) await api.updateItemPile(tokenDocument, pileSettings);
     else await api.turnTokensIntoItemPiles(tokenDocument, { pileSettings });
@@ -496,6 +512,7 @@ export async function applyMerchant(token, state, stock) {
     await setMerchantIdentity(token, "curated", state);
     await actor.setFlag(MODULE_ID, "shop", savedShop);
     await tokenDocument.setFlag(MODULE_ID, "shop", savedShop);
+    await finishStockWeightTransition(actor);
   } catch (error) {
     if (mutationStarted) {
       try {
@@ -505,6 +522,9 @@ export async function applyMerchant(token, state, stock) {
         await restoreMerchantBoundary(token, boundary);
       } catch (rollbackError) {
         console.error(`${MODULE_ID} | Merchant rollback failed.`, rollbackError);
+      } finally {
+        try { await abortStockWeightTransition(actor); }
+        catch (weightError) { console.warn(`${MODULE_ID} | Could not restore merchant stock-weight exemption after rollback.`, weightError); }
       }
     }
     throw error;

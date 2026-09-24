@@ -140,3 +140,24 @@
  .easy-shops-settings-window .es-settings-source-meta{grid-column:3;justify-content:flex-start}
  .easy-shops-settings-window .es-settings-shell{min-width:0}
 }
+
+/* Item Piles merchant readability enhancements (EasyShops merchants only) */
+.item-piles-item-row.es-ip-merchant-row .es-ip-rarity{font-size:.72em;font-weight:800;letter-spacing:.055em;white-space:nowrap;text-transform:uppercase;text-shadow:0 1px 1px rgba(0,0,0,.35)}
+.item-piles-item-row.es-ip-merchant-row .es-ip-rarity-mundane{color:#7f8b91!important;opacity:.82}
+.item-piles-item-row.es-ip-merchant-row .es-ip-rarity-common{color:#aebbc2!important}
+.item-piles-item-row.es-ip-merchant-row .es-ip-rarity-uncommon{color:#6fd596!important}
+.item-piles-item-row.es-ip-merchant-row .es-ip-rarity-rare{color:#66b7f2!important}
+.item-piles-item-row.es-ip-merchant-row .es-ip-rarity-veryRare{color:#c291f0!important}
+.item-piles-item-row.es-ip-merchant-row .es-ip-rarity-legendary{color:#efb25b!important}
+.item-piles-item-row.es-ip-merchant-row .es-ip-rarity-artifact{color:#ef6b6b!important}
+.item-piles-item-row.es-ip-merchant-row .es-ip-rarity-inline{display:inline-flex!important;align-items:center;margin-left:.42rem;line-height:1;flex:0 0 auto}
+.item-piles-item-row.es-ip-merchant-row .item-piles-name-container{display:flex;align-items:center;min-width:0}
+.item-piles-item-row.es-ip-merchant-row .item-piles-name-container>span:first-child{min-width:0}
+.item-piles-item-row.es-ip-merchant-row .es-ip-attunement-inline{display:inline!important;margin-left:5px;font-size:.72em;line-height:1;opacity:.65;white-space:nowrap;vertical-align:1px;cursor:help}
+.item-piles-item-row.es-ip-rarity-filtered{display:none!important}
+
+/* Match the native Item Piles input palette instead of the browser-white select. */
+.es-ip-rarity-filter-wrap{display:flex;align-items:center;gap:.28rem;flex:0 0 auto;margin-left:.4rem;color:var(--item-piles-app-color,inherit)}
+.es-ip-rarity-filter-wrap>i{font-size:.72rem;opacity:.6}
+.es-ip-rarity-filter{height:26px!important;min-width:112px;max-width:138px;margin:0!important;padding:var(--item-piles-input-padding,0 4px)!important;font-size:.74rem;color:var(--item-piles-input-text-color,inherit)!important;background:var(--item-piles-input-background,rgba(0,0,0,.05))!important;border:var(--item-piles-input-border,1px solid rgba(0,0,0,.25))!important;border-radius:var(--item-piles-input-border-radius,3px)!important;box-shadow:none!important}
+.es-ip-rarity-filter option{color:CanvasText;background:Canvas}

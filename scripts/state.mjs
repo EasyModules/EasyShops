@@ -9,6 +9,7 @@ import {
   STOCK_CATEGORIES
 } from "./constants.mjs";
 import { clamp, getProperty, unique } from "./utils.mjs";
+import { recommendedPackIds } from "./sources.mjs";
 
 const PROFILE_MIGRATIONS = Object.freeze({ apothecary: "herbalist" });
 
@@ -87,7 +88,12 @@ export function defaultSelectedPacks(catalog) {
   const saved = Array.isArray(stored) ? stored : stored.selected;
   const available = new Set(catalog.packs.map(pack => pack.id));
   const validSaved = Array.isArray(saved) ? saved.filter(id => available.has(id)) : [];
-  if (stored?.version === SOURCE_DEFAULT_VERSION && validSaved.length) return validSaved;
+  // Preserve explicit GM selections from earlier EasyShops versions. The
+  // default version only controls future automatic defaults, not migrations
+  // that would unexpectedly overwrite a world configuration.
+  if (validSaved.length) return validSaved;
+  const recommended = recommendedPackIds(catalog);
+  if (recommended.length) return recommended;
   const official = officialSrdPacks(catalog);
   return official.length ? official : catalog.packs.filter(pack => pack.packageType === "system").map(pack => pack.id);
 }

@@ -51,6 +51,37 @@ export function formatGp(value) {
   return `${Math.max(1, Math.round(gp * 100))} cp`;
 }
 
+
+export function normalizeRarities(value) {
+  if (value instanceof Set) return [...value].filter(Boolean).map(String);
+  if (Array.isArray(value)) return value.filter(Boolean).map(String);
+  if (value && typeof value === "object") return Object.keys(value).filter(key => value[key]).map(String);
+  if (typeof value === "string" && value.trim()) return [value.trim()];
+  return [];
+}
+
+export function getRarities(entry) {
+  const modern = normalizeRarities(getProperty(entry, "system.rarities", []));
+  if (modern.length) return modern;
+  return normalizeRarities(getProperty(entry, "system.rarity", ""));
+}
+
+export function getPrimaryRarity(entry) {
+  return getRarities(entry)[0] ?? "";
+}
+
+export function setPrimaryRarity(data, rarity) {
+  const value = String(rarity ?? "").trim();
+  const major = Number.parseInt(String(game?.system?.version ?? "0").split(".")[0], 10) || 0;
+  if (major >= 6) {
+    foundry.utils.setProperty(data, "system.rarities", value ? [value] : []);
+    foundry.utils.deleteProperty?.(data, "system.rarity");
+  } else {
+    foundry.utils.setProperty(data, "system.rarity", value);
+  }
+  return data;
+}
+
 export function getProperties(entry) {
   const raw = getProperty(entry, "system.properties", []);
   if (Array.isArray(raw)) return raw.map(String);

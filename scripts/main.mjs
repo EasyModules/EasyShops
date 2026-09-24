@@ -4,6 +4,8 @@ import { buildCatalog, clearCatalogCache } from "./catalog.mjs";
 import { openCatalogBuilder, registerCatalogChoiceHooks } from "./catalog-shop.mjs";
 import { registerCatalogRuntimeSocket } from "./catalog-runtime.mjs";
 import { merchantModeFor } from "./merchant.mjs";
+import { initializeManagedMerchantWeightExemptions, registerStockWeightHooks } from "./stock-encumbrance.mjs";
+import { registerMerchantUiHooks } from "./merchant-ui.mjs";
 
 let builderApplication = null;
 
@@ -12,6 +14,17 @@ function validateEnvironment() {
   if (game.system.id !== "dnd5e") { ui.notifications.error("EasyShops currently supports D&D 5e only."); return false; }
   if (!game.modules.get(ITEM_PILES_ID)?.active || !game.modules.get("itempilesdnd5e")?.active) {
     ui.notifications.error("Activate Item Piles and Item Piles: D&D 5e before using EasyShops."); return false;
+  }
+  const api = game.itempiles?.API;
+  const required = [
+    "isItemPileMerchant", "updateItemPile", "revertTokensFromItemPiles", "turnTokensIntoItemPiles",
+    "addItems", "removeItems", "renderItemPileInterface", "getPricesForItem", "tradeItems"
+  ];
+  const missing = required.filter(name => typeof api?.[name] !== "function");
+  if (missing.length) {
+    console.error(`${MODULE_ID} | Item Piles API is missing required functions`, missing);
+    ui.notifications.error(`EasyShops needs a compatible Item Piles API. Missing: ${missing.join(", ")}.`);
+    return false;
   }
   return true;
 }
@@ -102,6 +115,9 @@ Hooks.once("init", () => {
 Hooks.once("ready", async () => {
   registerCatalogRuntimeSocket();
   registerCatalogChoiceHooks();
+  registerStockWeightHooks();
+  registerMerchantUiHooks();
+  await initializeManagedMerchantWeightExemptions();
   const moduleVersion = game.modules.get(MODULE_ID)?.version ?? "unknown";
   const api = Object.freeze({
     open: openBuilder, start: openBuilder, launch: openBuilder,

@@ -2,6 +2,7 @@ import { MODULE_ID } from "./constants.mjs";
 import { resolveCatalogOptionPrice } from "./catalog-pricing.mjs";
 import { resetItemPilesSaleFlags, sourceDataForStockEntry } from "./merchant.mjs";
 import { catalogDescriptionHtml, getProperty, publicDescriptionHtml } from "./utils.mjs";
+import { dnd5eMajorVersion } from "./sources.mjs";
 
 const SOCKET_CHANNEL = `module.${MODULE_ID}`;
 const SOCKET_TIMEOUT_MS = 20000;
@@ -249,7 +250,29 @@ async function applyExternalEnchantment(nativeEnchantment, staged, optionName) {
     if (created || appliedEnchantmentEffect(refreshed, profile, activity.uuid)) return refreshed;
   } catch (error) {
     nativeError = error;
-    console.warn(`${MODULE_ID} | Native dnd5e enchantment application failed for ${optionName}; trying a compatible fallback.`, error);
+    console.warn(`${MODULE_ID} | Native dnd5e enchantment application failed for ${optionName}.`, error);
+  }
+
+  // Some embedded Item / Item Piles operations expose a successfully-created
+  // ActiveEffect a few ticks after applyEnchantment returns. Give the native
+  // path a brief chance to settle before deciding it failed.
+  if (!nativeError) {
+    const deadline = Date.now() + 750;
+    let refreshed = staged.parent?.items?.get?.(staged.id) ?? staged;
+    while (!appliedEnchantmentEffect(refreshed, profile, activity.uuid) && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 50));
+      refreshed = staged.parent?.items?.get?.(staged.id) ?? staged;
+    }
+    if (appliedEnchantmentEffect(refreshed, profile, activity.uuid)) return refreshed;
+  }
+
+  // dnd5e 6+ enriches enchantments with additional origin/application data.
+  // If the native API cannot apply the profile, do not silently fall back to
+  // the older 5.3 data-cloning approximation; abort so the purchase can roll
+  // back cleanly instead of delivering a partially-defined magic item.
+  if (dnd5eMajorVersion() >= 6) {
+    if (nativeError) throw nativeError;
+    throw new Error(`D&D 5e could not apply the ${optionName} enchantment with its native API.`);
   }
 
   // dnd5e 5.3.x implements external enchantment by cloning the selected
@@ -451,6 +474,7 @@ async function stageOfferOnGm({ sellerUuid, buyerUuid, offerItemId, optionUuid, 
       throw new Error(`${buyer.name} cannot afford this purchase.`);
     }
 
+    const resolvedOptionName = option.resolutionKind ? String(staged.name ?? option.name) : option.name;
     pendingPurchases.set(transactionId, {
       createdAt: Date.now(),
       sellerUuid,
@@ -458,7 +482,7 @@ async function stageOfferOnGm({ sellerUuid, buyerUuid, offerItemId, optionUuid, 
       requesterId,
       offerItemId,
       optionUuid,
-      optionName: option.name,
+      optionName: resolvedOptionName,
       optionImg: option.img,
       itemId: staged.id,
       paymentIndex,
@@ -466,12 +490,12 @@ async function stageOfferOnGm({ sellerUuid, buyerUuid, offerItemId, optionUuid, 
       infiniteStock: Boolean(offer.infiniteStock)
     });
 
-    const finalPreview = serializeItemPreview(staged, { name: option.name, img: option.img });
+    const finalPreview = serializeItemPreview(staged, { name: resolvedOptionName, img: option.img });
     if (finalPreview) finalPreview.descriptionHtml = await enrichPreviewHtml(finalPreview.descriptionHtml, staged);
     const enrichedPropertyDescription = await enrichPreviewHtml(propertyDescriptionHtml || "");
 
     return {
-      optionName: option.name,
+      optionName: resolvedOptionName,
       optionImg: option.img,
       rawPrice,
       amounts,

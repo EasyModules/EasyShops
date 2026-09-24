@@ -11,7 +11,9 @@ import {
   catalogDescriptionHtml,
   formatGp,
   getProperties,
+  getPrimaryRarity,
   getProperty,
+  normalizeRarities,
   normalizeText,
   priceToGp,
   unique,
@@ -32,6 +34,14 @@ import {
   MAGIC_AMMUNITION_BATCH_PRICE,
   OFFICIAL_AMMUNITION_BATCHES
 } from "./rules.mjs";
+import {
+  entryPriority,
+  isPackSourceEnabled,
+  packPriority as sourcePackPriority,
+  sourceDescriptor,
+  sourceEnvironmentFingerprint
+} from "./sources.mjs";
+import { detectResolutionKind } from "./item-resolution.mjs";
 
 let catalogCache = null;
 
@@ -62,7 +72,8 @@ function enchantmentTierFromEffect(effect) {
   const changes = effectChanges(data);
   const bonusChange = changes.find(change => ["system.magicalBonus", "system.armor.magicalBonus"].includes(String(change.key ?? "")));
   const bonus = Number(bonusChange?.value ?? String(data.name ?? "").match(/\+(\d+)/)?.[1] ?? 0);
-  const rarity = String(changes.find(change => change.key === "system.rarity")?.value ?? "");
+  const rarityChange = changes.find(change => ["system.rarities", "system.rarity"].includes(String(change.key ?? "")));
+  const rarity = normalizeRarities(rarityChange?.value)[0] ?? "";
   const priceChange = changes.find(change => change.key === "system.price.value");
   const priceValue = Number(priceChange?.value ?? 0);
   if (!bonus || !rarity || !(RARITY_RANK[rarity] > 0)) return null;
@@ -294,7 +305,7 @@ function classifyItem(entry) {
   const subSubtype = String(getProperty(entry, "system.type.subtype", ""));
   const baseItem = String(getProperty(entry, "system.type.baseItem", ""));
   const name = normalizeText(entry.name);
-  const rarity = String(getProperty(entry, "system.rarity", ""));
+  const rarity = getPrimaryRarity(entry);
   const isMagic = Boolean((RARITY_RANK[rarity] ?? 0) > 0 || getProperties(entry).includes("mgc"));
 
   if (type === "weapon") {
@@ -424,16 +435,6 @@ export function stockCategoryKeys(item) {
   return unique(keys);
 }
 
-function packPriority(pack) {
-  const id = String(pack.collection ?? "");
-  if (id === "dnd5e.equipment24" || id === "dnd5e.spells24") return 120;
-  if (id === "dnd5e.items" || id === "dnd5e.spells") return 110;
-  if (id === "dnd5e.tradegoods") return 100;
-  if (String(pack.metadata?.packageType ?? "") === "world") return 95;
-  if (String(pack.metadata?.packageType ?? "") === "module") return 90;
-  return 70;
-}
-
 function discoverItemPacks() {
   const official = new Set(OFFICIAL_SRD_PACKS);
   return [...game.packs]
@@ -451,7 +452,9 @@ function discoverItemPacks() {
         label: pack.metadata?.label ?? pack.title ?? pack.collection,
         packageName: pack.metadata?.packageName ?? pack.collection.split(".")[0],
         packageType: pack.metadata?.packageType ?? "system",
-        priority: packPriority(pack),
+        priority: sourcePackPriority(pack),
+        sourceEnabled: isPackSourceEnabled(pack.collection),
+        ...sourceDescriptor(pack),
         folderNames,
         pack
       };
@@ -471,7 +474,7 @@ export function normalizeSpellEntry(entry, packInfo) {
     uuid: `Compendium.${packInfo.id}.Item.${id}`,
     packId: packInfo.id,
     packLabel: packInfo.label,
-    packPriority: packInfo.priority + (sourceRules === "2024" ? 4 : 0),
+    packPriority: entryPriority(packInfo, sourceRules),
     name: String(entry.name ?? "Unnamed Spell"),
     normalizedName,
     img: String(entry.img ?? SCROLL_META[level]?.icon ?? "icons/svg/book.svg"),
@@ -488,7 +491,7 @@ export function normalizeIndexEntry(entry, packInfo) {
   if (!id) return null;
 
   const sourceRules = String(getProperty(entry, "system.source.rules", ""));
-  const rarityRaw = String(getProperty(entry, "system.rarity", ""));
+  const rarityRaw = getPrimaryRarity(entry);
   const properties = getProperties(entry);
   const isMagic = Boolean((RARITY_RANK[rarityRaw] ?? 0) > 0 || properties.includes("mgc"));
   const sourcePriceGp = priceToGp(getProperty(entry, "system.price", 0));
@@ -545,7 +548,7 @@ export function normalizeIndexEntry(entry, packInfo) {
     sourceUuid: `Compendium.${packInfo.id}.Item.${id}`,
     packId: packInfo.id,
     packLabel: packInfo.label,
-    packPriority: packInfo.priority + (sourceRules === "2024" ? 4 : 0),
+    packPriority: entryPriority(packInfo, sourceRules),
     folderName,
     name: String(entry.name ?? "Unnamed Item"),
     normalizedName,
@@ -572,6 +575,7 @@ export function normalizeIndexEntry(entry, packInfo) {
     rarityLabel: isMagic ? (RARITY_LABEL[rarity] ?? rarity ?? "Common") : "Mundane",
     properties,
     sourceRules,
+    identifier: String(getProperty(entry, "system.identifier", "")),
     isMagic,
     isConsumable: entry.type === "consumable" || ["potion", "healing", "poison", "ammunition", "scroll", "food"].includes(category),
     isVirtualScroll: false,
@@ -585,11 +589,108 @@ export function normalizeIndexEntry(entry, packInfo) {
     externalActivityId: "",
     externalProfiles: [],
     isAbstractChoiceTemplate: Boolean(abstractChoice),
-    abstractProfiles: []
+    abstractProfiles: [],
+    resolutionKind: "",
+    resolutionRequired: false,
+    resolutionUnsupported: false,
+    isOfficialSystemItem,
+    magicComponentPriceGp: isMagic ? priceGp : 0,
+    basePriceGp: 0,
+    priceIncludesPhysicalBase: false
   };
+  normalized.resolutionKind = detectResolutionKind(normalized, packInfo.id);
+  normalized.resolutionRequired = Boolean(normalized.resolutionKind);
+  normalized.resolutionUnsupported = normalized.resolutionKind.startsWith("unsupported-");
   normalized.themes = classifyItemThemes(normalized);
   normalized.stockCategories = stockCategoryKeys(normalized);
   return normalized;
+}
+
+
+function physicalBaseLookupKey(item) {
+  const baseItem = String(item?.baseItem ?? "").trim();
+  const itemType = String(item?.itemType ?? "").trim();
+  return baseItem && itemType ? `${itemType}:${baseItem}` : "";
+}
+
+function perUnitPrice(item) {
+  const price = Math.max(0, Number(item?.priceGp ?? 0));
+  const quantity = Math.max(1, Number(item?.priceQuantity ?? 1) || 1);
+  return price / quantity;
+}
+
+function compactBaseIdentity(value) {
+  return normalizeText(value).replace(/[^a-z0-9]/g, "");
+}
+
+function physicalBaseCandidateScore(item, candidate) {
+  let score = 0;
+  if (String(candidate?.sourceRules ?? "") === String(item?.sourceRules ?? "")) score += 100;
+  if (candidate?.isOfficialSystemItem) score += 20;
+
+  // Several mundane documents can share a baseItem (for example an arcane
+  // focus Staff and a Quarterstaff). Prefer the document whose own identity
+  // actually matches the baseItem key instead of whichever pack row appeared
+  // first.
+  const base = compactBaseIdentity(item?.baseItem);
+  if (base) {
+    if (compactBaseIdentity(candidate?.identifier) === base) score += 60;
+    if (compactBaseIdentity(candidate?.normalizedName ?? candidate?.name) === base) score += 50;
+  }
+  score += Math.min(10, Math.max(0, Number(candidate?.packPriority ?? 0)) / 1000);
+  return score;
+}
+
+function bestPhysicalBaseCandidate(item, candidates = []) {
+  return [...candidates].sort((a, b) => physicalBaseCandidateScore(item, b) - physicalBaseCandidateScore(item, a))[0] ?? null;
+}
+
+/**
+ * Official dnd5e magic weapons, armor, shields, staves, and similar concrete
+ * variants store the magic item's value separately from the mundane physical
+ * item's cost. The catalog already knows the concrete base through
+ * system.type.baseItem, so resolve the final shop price before stock generation.
+ *
+ * For third-party items with an explicit authored price, preserve that price as
+ * potentially already-final. If EasyShops supplied the magic fallback price,
+ * adding the mundane base is safe because the fallback is only the magic value.
+ */
+function applyPhysicalBasePrices(entries) {
+  const basesByKey = new Map();
+  for (const entry of entries) {
+    if (entry?.isMagic || !(Number(entry?.priceGp ?? 0) > 0)) continue;
+    const key = physicalBaseLookupKey(entry);
+    if (!key) continue;
+    if (!basesByKey.has(key)) basesByKey.set(key, []);
+    basesByKey.get(key).push(entry);
+  }
+
+  for (const item of entries) {
+    if (!item?.isMagic || !item?.baseItem) continue;
+    if (item.isGenericEnchantmentTemplate || item.isExternalEnchantmentTemplate || item.isAbstractChoiceTemplate) continue;
+
+    // Official dnd5e prices use magic-value + mundane-base semantics. For
+    // third-party documents, only apply the rule when EasyShops itself had to
+    // estimate the magic value; otherwise respect the author's explicit price.
+    if (!item.isOfficialSystemItem && !item.priceEstimated) continue;
+
+    const key = physicalBaseLookupKey(item);
+    const base = bestPhysicalBaseCandidate(item, basesByKey.get(key) ?? []);
+    if (!base) continue;
+
+    const units = Math.max(1, Number(item.priceQuantity ?? 1) || 1);
+    const basePriceGp = perUnitPrice(base) * units;
+    if (!(basePriceGp > 0)) continue;
+
+    const magicComponentPriceGp = Math.max(0, Number(item.priceGp ?? 0));
+    const finalPriceGp = Math.round((magicComponentPriceGp + basePriceGp) * 10000) / 10000;
+    item.magicComponentPriceGp = magicComponentPriceGp;
+    item.basePriceGp = Math.round(basePriceGp * 10000) / 10000;
+    item.priceGp = finalPriceGp;
+    item.originalPriceGp = finalPriceGp;
+    item.priceIncludesPhysicalBase = true;
+    item.priceLabel = `${formatGp(finalPriceGp)}${item.priceEstimated ? "*" : ""}`;
+  }
 }
 
 export function isBeverageItem(item) {
@@ -597,13 +698,14 @@ export function isBeverageItem(item) {
 }
 
 export async function buildCatalog({ force = false } = {}) {
-  if (catalogCache && !force) return catalogCache;
+  const fingerprint = sourceEnvironmentFingerprint();
+  if (catalogCache && !force && catalogCache.fingerprint === fingerprint) return catalogCache;
 
   const packInfos = discoverItemPacks();
   const baseFields = [
-    "name", "img", "type", "folder", "system.price", "system.quantity", "system.rarity", "system.type",
-    "system.properties", "system.source", "system.identifier", "system.uses", "system.description.value",
-    "system.level", "system.school", "system.damage", "system.range", "system.mastery",
+    "name", "img", "type", "folder", "system.price", "system.quantity", "system.rarities", "system.rarity", "system.type",
+    "system.properties", "system.source", "system.identifier", "system.uses", "system.description",
+    "system.level", "system.school", "system.damage", "system.range", "system.mastery", "system.activities",
     "system.weight", "system.armor", "system.strength", "system.stealth", "system.capacity"
   ];
   const entries = [];
@@ -613,8 +715,7 @@ export async function buildCatalog({ force = false } = {}) {
 
   for (const packInfo of packInfos) {
     try {
-      const fields = packInfo.id === "dnd5e.equipment24" ? [...baseFields, "system.activities"] : baseFields;
-      const index = await packInfo.pack.getIndex({ fields });
+      const index = await packInfo.pack.getIndex({ fields: baseFields });
       let compatibleCount = 0;
       let spellCount = 0;
       for (const entry of index) {
@@ -638,8 +739,9 @@ export async function buildCatalog({ force = false } = {}) {
     }
   }
 
+  applyPhysicalBasePrices(entries);
   await hydrateTemplateMetadata(entries);
-  catalogCache = { entries, spells, packs: indexedPacks, failures, indexedAt: Date.now() };
+  catalogCache = { entries, spells, packs: indexedPacks, failures, indexedAt: Date.now(), fingerprint };
   return catalogCache;
 }
 
