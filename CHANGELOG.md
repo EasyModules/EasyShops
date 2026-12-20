@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0 (2026-12-20)
+
+- **First-Class DMG 2024 Support (`dnd-dungeon-masters-guide`):** Added `isDmg2024Pack` to `scripts/sources.mjs` with top official priority (`175`, above PHB 2024 `170` and SRD 2024 `160`), `"DMG 2024"` edition badge, and automatic inclusion in `recommendedPackIds()`.
+- **Fixed PHB 2024 + SRD Magic Item Default Gap:** `recommendedPackIds()` now retains `dnd5e.equipment24` whenever DMG 2024 is absent even if PHB 2024 is active, so default merchants never lose 2024 SRD magic items.
+- **D&D5e 6.1.1 & DMG 2024 Resolution Hardening:** Extended `detectResolutionKind` in `scripts/item-resolution.mjs` so 2024 special item resolutions (`Carpet of Flying`, `Manual of Golems`, `Universal Solvent`, `Potion of Resistance`) also match `dnd-dungeon-masters-guide.*` and `dnd-players-handbook.*`.
+- **Localization (`en` + `pt-BR`):** Added `lang/en.json` and `lang/pt-BR.json` and wired localization into the Settings and Merchant Builder templates.
+- **Automated Unit Tests:** Added `tests/sources.test.mjs` covering DMG/PHB/SRD/World priority, `recommendedPackIds`, DMG 2024 item resolution, and i18n key parity.
+- Updated manifest verified compatibility to Foundry VTT `14.371` and D&D5e `6.1.1`, validated live alongside Item Piles, PHB/DMG 3.0.0, and DAS (`darsh-loot` + `dnd5e-combat`).
+
 ## 1.0.4
 
 - Promoted the completed 1.0.4 work to a stable release after Foundry testing with D&D 5e 6.x.

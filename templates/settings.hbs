@@ -2,20 +2,20 @@
   <header class="es-settings-header">
     <div class="es-settings-mark"><i class="fa-solid fa-store"></i></div>
     <div class="es-settings-heading">
-      <span class="es-settings-kicker">EasyModules · World Configuration</span>
-      <h1>EasyShops Configuration</h1>
-      <p>Choose which installed compendiums EasyShops may use when it builds merchants.</p>
+      <span class="es-settings-kicker">{{localize "EASYSHOPS.Settings.Kicker"}}</span>
+      <h1>{{localize "EASYSHOPS.Settings.Title"}}</h1>
+      <p>{{localize "EASYSHOPS.Settings.Subtitle"}}</p>
     </div>
     <button type="button" class="es-settings-restore" data-action="restore-defaults">
-      <i class="fa-solid fa-arrow-rotate-left"></i><span>Restore defaults</span>
+      <i class="fa-solid fa-arrow-rotate-left"></i><span>{{localize "EASYSHOPS.Settings.RestoreDefaults"}}</span>
     </button>
   </header>
 
   <section class="es-settings-metrics">
-    <div><i class="fa-solid fa-layer-group"></i><span><strong data-selected-count>{{selectedCount}}</strong><small>Sources selected</small></span></div>
-    <div><i class="fa-solid fa-box-open"></i><span><strong data-selected-goods>{{selectedGoods}}</strong><small>Compatible goods</small></span></div>
-    <div><i class="fa-solid fa-scroll"></i><span><strong data-selected-spells>{{selectedSpells}}</strong><small>Available spells</small></span></div>
-    <div><i class="fa-solid fa-earth-americas"></i><span><strong>World</strong><small>Shared setting</small></span></div>
+    <div><i class="fa-solid fa-layer-group"></i><span><strong data-selected-count>{{selectedCount}}</strong><small>{{localize "EASYSHOPS.Settings.SourcesSelected"}}</small></span></div>
+    <div><i class="fa-solid fa-box-open"></i><span><strong data-selected-goods>{{selectedGoods}}</strong><small>{{localize "EASYSHOPS.Settings.CompatibleGoods"}}</small></span></div>
+    <div><i class="fa-solid fa-scroll"></i><span><strong data-selected-spells>{{selectedSpells}}</strong><small>{{localize "EASYSHOPS.Settings.AvailableSpells"}}</small></span></div>
+    <div><i class="fa-solid fa-earth-americas"></i><span><strong>{{localize "EASYSHOPS.Settings.World"}}</strong><small>{{localize "EASYSHOPS.Settings.SharedSetting"}}</small></span></div>
   </section>
 
   <main class="es-settings-main">
@@ -23,22 +23,22 @@
       <div class="es-settings-section-heading">
         <div class="es-settings-section-icon"><i class="fa-solid fa-books"></i></div>
         <div>
-          <span>Inventory Sources</span>
-          <h2>Default compendiums</h2>
-          <p>Recommended sources follow this world's D&D 5e rules and Compendium Browser configuration. You can still manually select any installed source.</p>
+          <span>{{localize "EASYSHOPS.Settings.InventorySources"}}</span>
+          <h2>{{localize "EASYSHOPS.Settings.DefaultCompendiums"}}</h2>
+          <p>{{localize "EASYSHOPS.Settings.DefaultCompendiumsHint"}}</p>
         </div>
       </div>
 
       <div class="es-settings-toolbar">
         <label class="es-settings-search">
           <i class="fa-solid fa-magnifying-glass"></i>
-          <input type="search" data-source-search placeholder="Search installed compendiums…">
+          <input type="search" data-source-search placeholder="{{localize "EASYSHOPS.Settings.SearchPlaceholder"}}">
         </label>
         <div class="es-settings-actions">
-          <button type="button" data-action="select-recommended">Recommended for this world</button>
-          <button type="button" data-action="select-system">All D&amp;D 5e</button>
-          <button type="button" data-action="select-visible">Select visible</button>
-          <button type="button" data-action="clear-visible">Clear visible</button>
+          <button type="button" data-action="select-recommended">{{localize "EASYSHOPS.Settings.SelectRecommended"}}</button>
+          <button type="button" data-action="select-system">{{localize "EASYSHOPS.Settings.SelectSystem"}}</button>
+          <button type="button" data-action="select-visible">{{localize "EASYSHOPS.Settings.SelectVisible"}}</button>
+          <button type="button" data-action="clear-visible">{{localize "EASYSHOPS.Settings.ClearVisible"}}</button>
         </div>
       </div>
 
@@ -46,8 +46,8 @@
         {{#if hasRecommended}}
         <section class="es-settings-source-group">
           <div class="es-settings-group-title">
-            <span>Recommended for this world</span>
-            <small>Rules edition + D&D 5e enabled sources</small>
+            <span>{{localize "EASYSHOPS.Settings.GroupRecommended"}}</span>
+            <small>{{localize "EASYSHOPS.Settings.GroupRecommendedHint"}}</small>
           </div>
           {{#each recommended}}
           <label class="es-settings-source-row {{#if selected}}is-selected{{/if}}" data-source-row data-search="{{searchText}}" data-goods="{{compatibleCount}}" data-spells="{{spellCount}}" data-official="{{isOfficial}}" data-recommended="true" data-source-enabled="{{sourceEnabled}}" data-package-type="{{packageType}}">
@@ -116,7 +116,7 @@
     <div class="es-settings-footer-note"><i class="fa-solid fa-circle-info"></i><span><strong>Safe by design</strong><small>Changing sources affects future builders and rerolls.</small></span></div>
     <div class="es-settings-footer-actions">
       <button type="button" class="es-settings-cancel" data-action="cancel-settings">Cancel</button>
-      <button type="button" class="es-settings-save" data-action="save-settings"><i class="fa-solid fa-floppy-disk"></i>Save Settings</button>
+      <button type="button" class="es-settings-save" data-action="save-settings"><i class="fa-solid fa-floppy-disk"></i>{{localize "EASYSHOPS.Settings.Save"}}</button>
     </div>
   </footer>
 </form>

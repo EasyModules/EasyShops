@@ -250,7 +250,10 @@ export function detectResolutionKind(entry, packId = "") {
   const sourceRules = String(entry?.sourceRules ?? get(entry, "system.source.rules", ""));
   const pack = String(packId || entry?.packId || entry?.pack || "");
   const isLegacy = pack === "dnd5e.items" || sourceRules === "2014";
-  const is2024 = pack === "dnd5e.equipment24" || sourceRules === "2024";
+  const is2024 = pack === "dnd5e.equipment24"
+    || pack.startsWith("dnd-dungeon-masters-guide.")
+    || pack.startsWith("dnd-players-handbook.")
+    || sourceRules === "2024";
   const idOrName = (...candidates) => candidates.some(candidate => identifier === candidate || name === candidate.replaceAll("-", " "));
 
   if (idOrName("ring-of-spell-storing")

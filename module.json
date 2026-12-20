@@ -2,7 +2,7 @@
   "id": "easy-shops",
   "title": "EasyShops",
   "description": "Create themed, level-aware merchants or compact full-catalog shops from installed dnd5e Item and Spell compendiums with Item Piles integration.",
-  "version": "1.0.4",
+  "version": "1.1.0",
   "authors": [
     {
       "name": "EasyModules",
@@ -11,7 +11,7 @@
   ],
   "compatibility": {
     "minimum": "13",
-    "verified": "14.367"
+    "verified": "14.371"
   },
   "relationships": {
     "systems": [
@@ -20,7 +20,7 @@
         "type": "system",
         "compatibility": {
           "minimum": "5.3.0",
-          "verified": "6.0.3"
+          "verified": "6.1.1"
         }
       }
     ],
@@ -54,13 +54,25 @@
   "styles": [
     "styles/easy-shops.css"
   ],
+  "languages": [
+    {
+      "lang": "en",
+      "name": "English",
+      "path": "lang/en.json"
+    },
+    {
+      "lang": "pt-BR",
+      "name": "Português (Brasil)",
+      "path": "lang/pt-BR.json"
+    }
+  ],
   "license": "LICENSE",
   "readme": "README.md",
   "changelog": "CHANGELOG.md",
   "protected": false,
   "url": "https://github.com/EasyModules/EasyShops",
   "manifest": "https://github.com/EasyModules/EasyShops/releases/latest/download/module.json",
-  "download": "https://github.com/EasyModules/EasyShops/releases/download/v1.0.4/easy-shops.zip",
+  "download": "https://github.com/EasyModules/EasyShops/releases/download/v1.1.0/easy-shops.zip",
   "bugs": "https://github.com/EasyModules/EasyShops/issues",
   "socket": true
 }

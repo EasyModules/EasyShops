@@ -67,9 +67,18 @@ export function isPhb2024Pack(pack) {
     && /(?:2024|24|player'?s handbook|players handbook)/i.test(text);
 }
 
+export function isDmg2024Pack(pack) {
+  const collection = String(pack?.collection ?? pack?.id ?? "");
+  const packageName = String(pack?.metadata?.packageName ?? pack?.packageName ?? "");
+  if (packageName === "dnd-dungeon-masters-guide" || collection.startsWith("dnd-dungeon-masters-guide.")) return true;
+  const text = searchablePackText(pack);
+  return /(?:dungeon master'?s guide|dungeon masters guide|\bdmg\b|dmg[-_ ]?24|dmg[-_ ]?2024)/i.test(text)
+    && /(?:2024|24|dungeon master'?s guide|dungeon masters guide)/i.test(text);
+}
+
 export function packEdition(pack) {
   const id = String(pack?.collection ?? pack?.id ?? "");
-  if (SRD_2024.has(id) || isPhb2024Pack(pack)) return "2024";
+  if (SRD_2024.has(id) || isPhb2024Pack(pack) || isDmg2024Pack(pack)) return "2024";
   if (SRD_2014.has(id)) return "2014";
   if (SHARED_SRD.has(id)) return "shared";
   return "";
@@ -77,6 +86,7 @@ export function packEdition(pack) {
 
 export function packSourceKind(pack) {
   const id = String(pack?.collection ?? pack?.id ?? "");
+  if (isDmg2024Pack(pack)) return "dmg2024";
   if (isPhb2024Pack(pack)) return "phb2024";
   if (SRD_2024.has(id)) return "srd2024";
   if (SRD_2014.has(id)) return "srd2014";
@@ -101,6 +111,7 @@ export function packPriority(pack) {
   // World content is an explicit GM override and always wins duplicate names.
   if (packageType === "world") return 200;
 
+  if (kind === "dmg2024") return preferred === "2024" ? 175 : 92;
   if (kind === "phb2024") return preferred === "2024" ? 170 : 90;
   if (kind === "srd2024") return preferred === "2024" ? 160 : 80;
   if (kind === "srd2014") return preferred === "2014" ? 160 : 80;
@@ -133,7 +144,8 @@ export function sourceDescriptor(pack) {
   const edition = packEdition(pack);
   const enabled = isPackSourceEnabled(id);
   let editionLabel = "";
-  if (kind === "phb2024") editionLabel = "PHB 2024";
+  if (kind === "dmg2024") editionLabel = "DMG 2024";
+  else if (kind === "phb2024") editionLabel = "PHB 2024";
   else if (kind === "srd2024") editionLabel = "2024 SRD";
   else if (kind === "srd2014") editionLabel = "2014 SRD";
   else if (kind === "srdShared") editionLabel = "SRD";
@@ -168,12 +180,17 @@ export function recommendedPackIds(catalog) {
     return result.length ? result : enabled.filter(pack => pack.packageType === "system").map(pack => pack.id);
   }
 
+  const dmg = enabled.filter(pack => pack.sourceKind === "dmg2024" || isDmg2024Pack(pack));
+  const dmgGoods = dmg.filter(pack => Number(pack.compatibleCount ?? 0) > 0);
   const phb = enabled.filter(pack => pack.sourceKind === "phb2024" || isPhb2024Pack(pack));
   const phbGoods = phb.filter(pack => Number(pack.compatibleCount ?? 0) > 0);
   const phbSpells = phb.filter(pack => Number(pack.spellCount ?? 0) > 0);
+  for (const pack of dmgGoods) if (!result.includes(pack.id)) result.push(pack.id);
   for (const pack of phbGoods) if (!result.includes(pack.id)) result.push(pack.id);
   for (const pack of phbSpells) if (!result.includes(pack.id)) result.push(pack.id);
-  if (!phbGoods.length) add("dnd5e.equipment24");
+  // Keep 2024 SRD equipment whenever DMG 2024 is absent so magic items remain
+  // available even when PHB 2024 provides mundane equipment.
+  if (!dmgGoods.length) add("dnd5e.equipment24");
   if (!phbSpells.length) add("dnd5e.spells24");
   add("dnd5e.tradegoods");
 
